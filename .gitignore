@@ -1,0 +1,11 @@
+# OS files
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Uploads / temp files if any
+uploads/temp/
+
+# IDE / Editor
+.vscode/
+.idea/
