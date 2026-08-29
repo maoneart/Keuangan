@@ -83,7 +83,25 @@ if ($aksi === 'bayar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $tipe_tx = ($h['tipe'] === 'hutang') ? 'pengeluaran' : 'pemasukan';
         $ket_tx = "Bayar " . $h['kategori_hutang'] . " (" . $h['nama_penghutang'] . "): " . $keterangan;
 
-        $cat_id = ($tipe_tx === 'pengeluaran') ? 8 : 1; 
+        if ($tipe_tx === 'pengeluaran') {
+            $stmt_cat = $pdo->prepare("SELECT id FROM kategori WHERE (nama_kategori LIKE '%Tagihan%' OR nama_kategori LIKE '%Lain%') AND tipe = 'pengeluaran' AND (id_user IS NULL OR id_user = ?) ORDER BY id ASC LIMIT 1");
+            $stmt_cat->execute([$user_id]);
+            $cat_row = $stmt_cat->fetch();
+
+            if ($cat_row) {
+                $cat_id = (int)$cat_row['id'];
+            } else {
+                $stmt_fb = $pdo->prepare("SELECT id FROM kategori WHERE tipe = 'pengeluaran' AND (id_user IS NULL OR id_user = ?) ORDER BY id ASC LIMIT 1");
+                $stmt_fb->execute([$user_id]);
+                $fb_row = $stmt_fb->fetch();
+                $cat_id = $fb_row ? (int)$fb_row['id'] : 8;
+            }
+        } else {
+            $stmt_cat = $pdo->prepare("SELECT id FROM kategori WHERE tipe = 'pemasukan' AND (id_user IS NULL OR id_user = ?) ORDER BY id ASC LIMIT 1");
+            $stmt_cat->execute([$user_id]);
+            $cat_row = $stmt_cat->fetch();
+            $cat_id = $cat_row ? (int)$cat_row['id'] : 1;
+        }
 
         $stmt_tx = $pdo->prepare("INSERT INTO transaksi (id_user, tanggal, tipe, id_kategori, jumlah, keterangan) VALUES (?, ?, ?, ?, ?, ?)");
         $stmt_tx->execute([$user_id, $tanggal_bayar, $tipe_tx, $cat_id, $jumlah_bayar, $ket_tx]);

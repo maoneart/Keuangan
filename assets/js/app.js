@@ -88,10 +88,145 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /**
- * Konfirmasi Hapus Data
+ * ============================================================
+ * MAONEART GLASSMORPHISM MODAL SYSTEM (Standard)
+ * ============================================================
+ */
+
+function ensureModalContainer() {
+  let modalContainer = document.getElementById('maoneartModalContainer');
+  if (!modalContainer) {
+    modalContainer = document.createElement('div');
+    modalContainer.id = 'maoneartModalContainer';
+    modalContainer.className = 'maoneart-modal-backdrop';
+    document.body.appendChild(modalContainer);
+  }
+  return modalContainer;
+}
+
+/**
+ * Custom Confirm Modal (100% Symmetrical 2-Column Action Buttons)
+ */
+function showConfirmModal(options = {}) {
+  const {
+    title = 'Konfirmasi Tindakan',
+    message = 'Apakah Anda yakin ingin melanjutkan?',
+    confirmText = 'Ya, Lanjutkan',
+    cancelText = 'Batal',
+    isDanger = true,
+    icon = 'bi-exclamation-triangle-fill',
+    onConfirm = null
+  } = options;
+
+  const container = ensureModalContainer();
+  const iconClass = isDanger ? 'danger' : 'info';
+  const confirmBtnClass = isDanger ? 'danger' : 'primary';
+
+  container.innerHTML = `
+    <div class="maoneart-modal-card">
+      <div class="maoneart-modal-icon-box ${iconClass}">
+        <i class="bi ${icon}"></i>
+      </div>
+      <h3 class="maoneart-modal-title">${title}</h3>
+      <p class="maoneart-modal-message">${message}</p>
+      <div class="maoneart-modal-actions">
+        <button type="button" class="maoneart-modal-btn cancel" id="maoneartModalCancel">
+          ${cancelText}
+        </button>
+        <button type="button" class="maoneart-modal-btn ${confirmBtnClass}" id="maoneartModalConfirm">
+          ${confirmText}
+        </button>
+      </div>
+    </div>
+  `;
+
+  // Tampilkan Modal
+  setTimeout(() => container.classList.add('active'), 10);
+
+  const close = () => {
+    container.classList.remove('active');
+  };
+
+  const cancelBtn = container.querySelector('#maoneartModalCancel');
+  const confirmBtn = container.querySelector('#maoneartModalConfirm');
+
+  cancelBtn.onclick = () => {
+    close();
+  };
+
+  confirmBtn.onclick = () => {
+    close();
+    if (typeof onConfirm === 'function') {
+      onConfirm();
+    }
+  };
+
+  container.onclick = (e) => {
+    if (e.target === container) {
+      close();
+    }
+  };
+}
+
+/**
+ * Custom Alert Modal
+ */
+function showAlertModal(options = {}) {
+  const {
+    title = 'Informasi',
+    message = '',
+    buttonText = 'Mengerti',
+    icon = 'bi-info-circle-fill',
+    type = 'info' // info, success, danger
+  } = options;
+
+  const container = ensureModalContainer();
+  const iconClass = type;
+  const btnClass = type === 'danger' ? 'danger' : 'primary';
+
+  container.innerHTML = `
+    <div class="maoneart-modal-card">
+      <div class="maoneart-modal-icon-box ${iconClass}">
+        <i class="bi ${icon}"></i>
+      </div>
+      <h3 class="maoneart-modal-title">${title}</h3>
+      <p class="maoneart-modal-message">${message}</p>
+      <div style="width: 100%;">
+        <button type="button" class="maoneart-modal-btn ${btnClass}" id="maoneartAlertOk">
+          ${buttonText}
+        </button>
+      </div>
+    </div>
+  `;
+
+  setTimeout(() => container.classList.add('active'), 10);
+
+  const close = () => {
+    container.classList.remove('active');
+  };
+
+  const okBtn = container.querySelector('#maoneartAlertOk');
+  okBtn.onclick = close;
+
+  container.onclick = (e) => {
+    if (e.target === container) close();
+  };
+}
+
+/**
+ * Konfirmasi Hapus Data via MaoneArt Modal
  */
 function confirmDelete(url, itemTitle) {
-  if (confirm(`Apakah Anda yakin ingin menghapus "${itemTitle}"?`)) {
-    window.location.href = url;
-  }
+  showConfirmModal({
+    title: 'Hapus Data?',
+    message: `Apakah Anda yakin ingin menghapus <strong>"${itemTitle}"</strong>? Tindakan ini tidak dapat dibatalkan.`,
+    confirmText: 'Hapus',
+    cancelText: 'Batal',
+    isDanger: true,
+    icon: 'bi-trash-fill',
+    onConfirm: () => {
+      window.location.href = url;
+    }
+  });
 }
+

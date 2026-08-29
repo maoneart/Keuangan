@@ -1,9 +1,11 @@
 <?php
 // includes/navbar.php
 $current_page = basename($_SERVER['PHP_SELF']);
+$navbar_user_id = getUserId();
 
-// Ambil kategori untuk modal
-$stmt_cat = $pdo->query("SELECT * FROM kategori ORDER BY nama_kategori ASC");
+// Ambil kategori untuk modal (Hanya milik user ini dan kategori global)
+$stmt_cat = $pdo->prepare("SELECT * FROM kategori WHERE id_user IS NULL OR id_user = ? ORDER BY nama_kategori ASC");
+$stmt_cat->execute([$navbar_user_id]);
 $all_categories = $stmt_cat->fetchAll();
 ?>
 

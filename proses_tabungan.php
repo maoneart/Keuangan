@@ -76,7 +76,20 @@ if ($aksi === 'setor' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // 3. Catat Ke Transaksi Kas (Pengeluaran untuk Tabungan)
     $ket_tx = "Setor Tabungan Impian (" . $t['nama_tabungan'] . "): " . $keterangan;
-    $cat_id = 12; // Kategori 'Tabungan & Impian'
+    
+    // Cari kategori tabungan yang valid secara dinamis
+    $stmt_cat = $pdo->prepare("SELECT id FROM kategori WHERE nama_kategori LIKE '%Tabungan%' AND tipe = 'pengeluaran' AND (id_user IS NULL OR id_user = ?) ORDER BY id ASC LIMIT 1");
+    $stmt_cat->execute([$user_id]);
+    $cat_row = $stmt_cat->fetch();
+
+    if ($cat_row) {
+        $cat_id = (int)$cat_row['id'];
+    } else {
+        $stmt_fb = $pdo->prepare("SELECT id FROM kategori WHERE tipe = 'pengeluaran' AND (id_user IS NULL OR id_user = ?) ORDER BY id ASC LIMIT 1");
+        $stmt_fb->execute([$user_id]);
+        $fb_row = $stmt_fb->fetch();
+        $cat_id = $fb_row ? (int)$fb_row['id'] : 12;
+    }
 
     $stmt_tx = $pdo->prepare("INSERT INTO transaksi (id_user, tanggal, tipe, id_kategori, jumlah, keterangan) VALUES (?, ?, 'pengeluaran', ?, ?, ?)");
     $stmt_tx->execute([$user_id, $tanggal_setor, $cat_id, $jumlah_setor, $ket_tx]);
