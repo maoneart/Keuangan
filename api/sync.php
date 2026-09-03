@@ -74,6 +74,18 @@ if ($method === 'POST') {
             }
         }
     }
+
+    // 4. Simpan Gemini API Key jika dikirim
+    if (!empty($input['gemini_api_key'])) {
+        $stmtKey = $pdo->prepare("INSERT INTO app_settings (key_name, key_value) VALUES ('gemini_api_key', ?) ON DUPLICATE KEY UPDATE key_value = VALUES(key_value)");
+        $stmtKey->execute([trim($input['gemini_api_key'])]);
+    }
+}
+
+// Ambil Gemini API Key dari app_settings
+$geminiKey = $pdo->query("SELECT key_value FROM app_settings WHERE key_name = 'gemini_api_key' LIMIT 1")->fetchColumn();
+if ($geminiKey === false) {
+    $geminiKey = '';
 }
 
 // Selalu kembalikan SEMUA data terbaru dari phpMyAdmin (MySQL)
@@ -95,6 +107,7 @@ sendResponse([
         'debts' => $debtList,
         'savings' => $savList,
         'categories' => $catList,
+        'gemini_api_key' => $geminiKey,
     ],
     'server_time' => date('Y-m-d H:i:s'),
 ]);

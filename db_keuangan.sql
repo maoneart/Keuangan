@@ -156,3 +156,13 @@ CREATE TABLE `setoran_tabungan` (
   KEY `fk_setoran_tabungan` (`id_tabungan`),
   CONSTRAINT `fk_setoran_tabungan` FOREIGN KEY (`id_tabungan`) REFERENCES `tabungan` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+-- Struktur Tabel `app_settings` (Penyimpanan API Key & Konfigurasi Lokal)
+-- --------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS `app_settings` (
+  `key_name` VARCHAR(50) NOT NULL PRIMARY KEY,
+  `key_value` TEXT NOT NULL,
+  `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
