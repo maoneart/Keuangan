@@ -17,11 +17,10 @@ if ($method === 'GET') {
     $tgl = date('Y-m-d', strtotime($input['date'] ?? 'now'));
     $tipe = ($input['type'] === 'pemasukan') ? 'pemasukan' : 'pengeluaran';
     $catId = (int)($input['categoryId'] ?? 1);
-    $amt = (float)($input['amount'] ?? 0);
-    $note = $input['note'] ?? '';
+    $userId = getActiveUserId($pdo, $input['userId'] ?? null);
 
-    $stmt = $pdo->prepare("INSERT INTO transaksi (id_user, tanggal, tipe, id_kategori, jumlah, keterangan) VALUES (1, ?, ?, ?, ?, ?)");
-    $stmt->execute([$tgl, $tipe, $catId, $amt, $note]);
+    $stmt = $pdo->prepare("INSERT INTO transaksi (id_user, tanggal, tipe, id_kategori, jumlah, keterangan) VALUES (?, ?, ?, ?, ?, ?)");
+    $stmt->execute([$userId, $tgl, $tipe, $catId, $amt, $note]);
     $newId = $pdo->lastInsertId();
 
     sendResponse([

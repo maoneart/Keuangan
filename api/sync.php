@@ -8,14 +8,16 @@ if ($method === 'POST') {
     // Terima data dari Aplikasi Android (Flutter)
     $input = json_decode(file_get_contents('php://input'), true);
 
+    $userId = getActiveUserId($pdo, $input['userId'] ?? null);
+
     $syncedTx = 0;
     $syncedDebts = 0;
     $syncedSavings = 0;
 
     // 1. Simpan/Sinkronkan Transaksi
     if (!empty($input['transactions']) && is_array($input['transactions'])) {
-        $stmtCheck = $pdo->prepare("SELECT id FROM transaksi WHERE tanggal = ? AND jumlah = ? AND keterangan = ? LIMIT 1");
-        $stmtInsert = $pdo->prepare("INSERT INTO transaksi (id_user, tanggal, tipe, id_kategori, jumlah, keterangan) VALUES (1, ?, ?, ?, ?, ?)");
+        $stmtCheck = $pdo->prepare("SELECT id FROM transaksi WHERE id_user = ? AND tanggal = ? AND jumlah = ? AND keterangan = ? LIMIT 1");
+        $stmtInsert = $pdo->prepare("INSERT INTO transaksi (id_user, tanggal, tipe, id_kategori, jumlah, keterangan) VALUES (?, ?, ?, ?, ?, ?)");
 
         foreach ($input['transactions'] as $tx) {
             $tgl = date('Y-m-d', strtotime($tx['date'] ?? 'now'));
@@ -24,10 +26,10 @@ if ($method === 'POST') {
             $amt = (float)($tx['amount'] ?? 0);
             $note = $tx['note'] ?? '';
 
-            // Hindari duplikasi jika tanggal, nominal, dan keterangan sama persis
-            $stmtCheck->execute([$tgl, $amt, $note]);
+            // Hindari duplikasi jika user, tanggal, nominal, dan keterangan sama persis
+            $stmtCheck->execute([$userId, $tgl, $amt, $note]);
             if (!$stmtCheck->fetch()) {
-                $stmtInsert->execute([$tgl, $tipe, $catId, $amt, $note]);
+                $stmtInsert->execute([$userId, $tgl, $tipe, $catId, $amt, $note]);
                 $syncedTx++;
             }
         }
@@ -35,8 +37,8 @@ if ($method === 'POST') {
 
     // 2. Simpan/Sinkronkan Hutang Piutang
     if (!empty($input['debts']) && is_array($input['debts'])) {
-        $stmtCheckDebt = $pdo->prepare("SELECT id FROM hutang WHERE nama_penghutang = ? AND total_hutang = ? LIMIT 1");
-        $stmtInsertDebt = $pdo->prepare("INSERT INTO hutang (id_user, nama_penghutang, tipe, total_hutang, sisa_hutang, status, tanggal_pinjam, keterangan) VALUES (1, ?, ?, ?, ?, ?, ?, ?)");
+        $stmtCheckDebt = $pdo->prepare("SELECT id FROM hutang WHERE id_user = ? AND nama_penghutang = ? AND total_hutang = ? LIMIT 1");
+        $stmtInsertDebt = $pdo->prepare("INSERT INTO hutang (id_user, nama_penghutang, tipe, total_hutang, sisa_hutang, status, tanggal_pinjam, keterangan) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
 
         foreach ($input['debts'] as $d) {
             $nama = $d['debtorName'] ?? 'Rekan';
@@ -47,9 +49,9 @@ if ($method === 'POST') {
             $tgl = date('Y-m-d', strtotime($d['borrowDate'] ?? 'now'));
             $note = $d['note'] ?? '';
 
-            $stmtCheckDebt->execute([$nama, $total]);
+            $stmtCheckDebt->execute([$userId, $nama, $total]);
             if (!$stmtCheckDebt->fetch()) {
-                $stmtInsertDebt->execute([$nama, $tipe, $total, $sisa, $status, $tgl, $note]);
+                $stmtInsertDebt->execute([$userId, $nama, $tipe, $total, $sisa, $status, $tgl, $note]);
                 $syncedDebts++;
             }
         }
@@ -57,8 +59,8 @@ if ($method === 'POST') {
 
     // 3. Simpan/Sinkronkan Tabungan
     if (!empty($input['savings']) && is_array($input['savings'])) {
-        $stmtCheckSav = $pdo->prepare("SELECT id FROM tabungan WHERE nama_tabungan = ? LIMIT 1");
-        $stmtInsertSav = $pdo->prepare("INSERT INTO tabungan (id_user, nama_tabungan, target_jumlah, saldo_terkumpul, status, keterangan) VALUES (1, ?, ?, ?, ?, ?)");
+        $stmtCheckSav = $pdo->prepare("SELECT id FROM tabungan WHERE id_user = ? AND nama_tabungan = ? LIMIT 1");
+        $stmtInsertSav = $pdo->prepare("INSERT INTO tabungan (id_user, nama_tabungan, target_jumlah, saldo_terkumpul, status, keterangan) VALUES (?, ?, ?, ?, ?, ?)");
 
         foreach ($input['savings'] as $s) {
             $nama = $s['name'] ?? 'Target Tabungan';
@@ -67,9 +69,9 @@ if ($method === 'POST') {
             $status = ($s['status'] === 'tercapai') ? 'tercapai' : 'berlangsung';
             $note = $s['note'] ?? '';
 
-            $stmtCheckSav->execute([$nama]);
+            $stmtCheckSav->execute([$userId, $nama]);
             if (!$stmtCheckSav->fetch()) {
-                $stmtInsertSav->execute([$nama, $target, $terkumpul, $status, $note]);
+                $stmtInsertSav->execute([$userId, $nama, $target, $terkumpul, $status, $note]);
                 $syncedSavings++;
             }
         }
@@ -88,11 +90,24 @@ if ($geminiKey === false) {
     $geminiKey = '';
 }
 
-// Selalu kembalikan SEMUA data terbaru dari phpMyAdmin (MySQL)
-$txList = $pdo->query("SELECT t.id, t.tanggal as date, t.tipe as type, t.id_kategori as categoryId, t.jumlah as amount, t.keterangan as note, k.nama_kategori as categoryName FROM transaksi t LEFT JOIN kategori k ON t.id_kategori = k.id ORDER BY t.tanggal DESC, t.id DESC")->fetchAll();
-$debtList = $pdo->query("SELECT id, nama_penghutang as debtorName, tipe as type, total_hutang as totalAmount, sisa_hutang as remainingAmount, status, tanggal_pinjam as borrowDate, keterangan as note FROM hutang ORDER BY id DESC")->fetchAll();
-$savList = $pdo->query("SELECT id, nama_tabungan as name, target_jumlah as targetAmount, saldo_terkumpul as collectedAmount, status, keterangan as note FROM tabungan ORDER BY id DESC")->fetchAll();
-$catList = $pdo->query("SELECT id, nama_kategori as name, tipe as type, ikon as icon, warna as color FROM kategori ORDER BY id ASC")->fetchAll();
+$activeUserId = getActiveUserId($pdo);
+
+// Selalu kembalikan SEMUA data terbaru milik user aktif dari phpMyAdmin (MySQL)
+$stmtTx = $pdo->prepare("SELECT t.id, t.tanggal as date, t.tipe as type, t.id_kategori as categoryId, t.jumlah as amount, t.keterangan as note, k.nama_kategori as categoryName FROM transaksi t LEFT JOIN kategori k ON t.id_kategori = k.id WHERE t.id_user = ? ORDER BY t.tanggal DESC, t.id DESC");
+$stmtTx->execute([$activeUserId]);
+$txList = $stmtTx->fetchAll();
+
+$stmtDebt = $pdo->prepare("SELECT id, nama_penghutang as debtorName, tipe as type, total_hutang as totalAmount, sisa_hutang as remainingAmount, status, tanggal_pinjam as borrowDate, keterangan as note FROM hutang WHERE id_user = ? ORDER BY id DESC");
+$stmtDebt->execute([$activeUserId]);
+$debtList = $stmtDebt->fetchAll();
+
+$stmtSav = $pdo->prepare("SELECT id, nama_tabungan as name, target_jumlah as targetAmount, saldo_terkumpul as collectedAmount, status, keterangan as note FROM tabungan WHERE id_user = ? ORDER BY id DESC");
+$stmtSav->execute([$activeUserId]);
+$savList = $stmtSav->fetchAll();
+
+$stmtCat = $pdo->prepare("SELECT id, nama_kategori as name, tipe as type, ikon as icon, warna as color FROM kategori WHERE id_user IS NULL OR id_user = ? ORDER BY id ASC");
+$stmtCat->execute([$activeUserId]);
+$catList = $stmtCat->fetchAll();
 
 sendResponse([
     'status' => 'success',

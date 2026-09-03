@@ -36,3 +36,12 @@ function sendResponse($data, $code = 200) {
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
     exit;
 }
+
+function getActiveUserId($pdo, $requestedId = null) {
+    if (!empty($requestedId) && (int)$requestedId > 0) {
+        return (int)$requestedId;
+    }
+    $stmt = $pdo->query("SELECT id FROM users ORDER BY id DESC LIMIT 1");
+    $id = $stmt->fetchColumn();
+    return $id ? (int)$id : 1;
+}
