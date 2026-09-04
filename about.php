@@ -20,14 +20,14 @@ require_once __DIR__ . '/includes/header.php';
 <div class="content-area" style="padding-top: 16px;">
 
   <!-- App Hero Banner Card -->
-  <div class="card-box" style="text-align: center; padding: 28px 18px; background: linear-gradient(135deg, #0047cc 0%, #002d9c 100%); color: #ffffff;">
+  <div class="card-box" style="text-align: center; padding: 28px 18px; background: linear-gradient(135deg, #002680 0%, #0047cc 50%, #0056fb 100%); color: #ffffff;">
     <div style="width: 70px; height: 70px; border-radius: 22px; background: rgba(255, 255, 255, 0.18); backdrop-filter: blur(8px); display: inline-flex; align-items: center; justify-content: center; font-size: 2.2rem; margin-bottom: 12px; border: 1px solid rgba(255, 255, 255, 0.3);">
       <i class="bi bi-wallet2"></i>
     </div>
-    <h3 style="font-size: 1.3rem; font-weight: 800; margin-bottom: 2px;">PayWallet Keuangan</h3>
-    <div style="font-size: 0.78rem; opacity: 0.85; font-weight: 600; margin-bottom: 12px;">Mobile Financial Manager App</div>
+    <h3 style="font-size: 1.3rem; font-weight: 800; margin-bottom: 2px;">MaoneArt Keuangan</h3>
+    <div style="font-size: 0.78rem; opacity: 0.85; font-weight: 600; margin-bottom: 12px;">Pencatatan Keuangan, Cicilan & Arus Kas Cerdas</div>
     <span class="pill" style="padding: 4px 12px; font-size: 0.72rem; border: none; background: rgba(255, 255, 255, 0.25); color: #ffffff; font-weight: 800;">
-      Version 2.5.0 Premium
+      Version 1.2.2 (Web & Mobile Sync)
     </span>
   </div>
 

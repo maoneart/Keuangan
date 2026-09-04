@@ -14,15 +14,30 @@ if ($aksi === 'tambah' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $tenggat_waktu = !empty($_POST['tenggat_waktu']) ? sanitize($_POST['tenggat_waktu']) : null;
     $keterangan = sanitize($_POST['keterangan'] ?? '');
 
+    $tenor_bulan = (int)($_POST['tenor_bulan'] ?? 0);
+    $jatuh_tempo_hari = (int)($_POST['jatuh_tempo_hari'] ?? 0);
+
+    $raw_cicilan = $_POST['cicilan_per_bulan'] ?? '0';
+    $cicilan_per_bulan = (float) str_replace(['.', ','], ['', '.'], $raw_cicilan);
+
     $raw_jumlah = $_POST['total_hutang'] ?? '0';
     $total_hutang = (float) str_replace(['.', ','], ['', '.'], $raw_jumlah);
 
+    if ($tenor_bulan > 0 && $cicilan_per_bulan <= 0 && $total_hutang > 0) {
+        $cicilan_per_bulan = round($total_hutang / $tenor_bulan, 2);
+    }
+
+    // Hitung estimasi tenggat waktu jika tenor diisi namun tenggat waktu kosong
+    if ($tenor_bulan > 0 && empty($tenggat_waktu)) {
+        $tenggat_waktu = date('Y-m-d', strtotime("+$tenor_bulan month", strtotime($tanggal_pinjam)));
+    }
+
     if (!empty($nama_penghutang) && $total_hutang > 0) {
         $stmt = $pdo->prepare("
-            INSERT INTO hutang (id_user, nama_penghutang, tipe, kategori_hutang, total_hutang, sisa_hutang, status, tanggal_pinjam, tenggat_waktu, keterangan)
-            VALUES (?, ?, ?, ?, ?, ?, 'belum_lunas', ?, ?, ?)
+            INSERT INTO hutang (id_user, nama_penghutang, tipe, kategori_hutang, total_hutang, sisa_hutang, status, tanggal_pinjam, tenggat_waktu, tenor_bulan, jatuh_tempo_hari, cicilan_per_bulan, keterangan)
+            VALUES (?, ?, ?, ?, ?, ?, 'belum_lunas', ?, ?, ?, ?, ?, ?)
         ");
-        $stmt->execute([$user_id, $nama_penghutang, $tipe, $kategori_hutang, $total_hutang, $total_hutang, $tanggal_pinjam, $tenggat_waktu, $keterangan]);
+        $stmt->execute([$user_id, $nama_penghutang, $tipe, $kategori_hutang, $total_hutang, $total_hutang, $tanggal_pinjam, $tenggat_waktu, $tenor_bulan, $jatuh_tempo_hari, $cicilan_per_bulan, $keterangan]);
         
         header('Location: hutang.php?status=success_add');
         exit;

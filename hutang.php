@@ -28,6 +28,16 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $hutang_list = $stmt->fetchAll();
 
+// Ambil riwayat pembayaran bulan ini untuk cek status aman/terbayar
+$stmt_pm = $pdo->prepare("
+    SELECT id_hutang, SUM(jumlah_bayar) as paid_month 
+    FROM pembayaran_hutang 
+    WHERE MONTH(tanggal_bayar) = MONTH(CURRENT_DATE()) AND YEAR(tanggal_bayar) = YEAR(CURRENT_DATE())
+    GROUP BY id_hutang
+");
+$stmt_pm->execute();
+$monthly_payments = $stmt_pm->fetchAll(PDO::FETCH_KEY_PAIR);
+
 // Total Ringkasan Hutang Saya
 $stmt_h = $pdo->prepare("SELECT SUM(sisa_hutang) as total FROM hutang WHERE id_user = ? AND tipe = 'hutang' AND status = 'belum_lunas'");
 $stmt_h->execute([$user_id]);
@@ -59,7 +69,7 @@ function getIkonKategoriHutang($kategori) {
       <i class="bi bi-plus-circle-fill"></i>
     </button>
   </div>
-  <p class="page-nav-sub">Catat kartu kredit, bank, pinjaman & pelunasan</p>
+  <p class="page-nav-sub">Catat cicilan, tenor, jatuh tempo & pelunasan</p>
 
   <!-- Segmented Tab Switcher -->
   <div class="type-toggle" style="margin-top: 14px; margin-bottom: 0; background: #ffffff; border: 1px solid var(--border-light);">
@@ -77,7 +87,7 @@ function getIkonKategoriHutang($kategori) {
   <!-- Notifications & Balance Error Alerts -->
   <?php if (isset($_GET['status'])): ?>
     <?php if ($_GET['status'] === 'success_add'): ?>
-      <div class="alert alert-success"><i class="bi bi-check-circle-fill"></i> Catatan berhasil ditambahkan!</div>
+      <div class="alert alert-success"><i class="bi bi-check-circle-fill"></i> Catatan cicilan & hutang berhasil disimpan!</div>
     <?php elseif ($_GET['status'] === 'success_bayar'): ?>
       <div class="alert alert-success"><i class="bi bi-check-circle-fill"></i> Pembayaran cicilan berhasil dicatat & sisa hutang diperbarui!</div>
     <?php elseif ($_GET['status'] === 'success_delete'): ?>
@@ -100,7 +110,7 @@ function getIkonKategoriHutang($kategori) {
       <div style="font-size: 1.1rem; font-weight: 800; color: var(--red-main); margin-top: 4px;">
         <?= formatRupiah($tot_hutang) ?>
       </div>
-      <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 4px;">Kartu Kredit, Bank, dll</div>
+      <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 4px;">Kartu Kredit, Leasing, dll</div>
     </div>
 
     <div class="card-box" style="margin-bottom: 0; padding: 14px; background: #ffffff;">
@@ -137,26 +147,84 @@ function getIkonKategoriHutang($kategori) {
         $progress = ($h['total_hutang'] > 0) ? round(($terbayar / $h['total_hutang']) * 100) : 0;
         $kat_nama = $h['kategori_hutang'] ?: 'Kartu Kredit';
         $kat_icon = getIkonKategoriHutang($kat_nama);
+
+        $paid_this_month = (float)($monthly_payments[$h['id']] ?? 0);
+        $has_paid_this_month = ($paid_this_month > 0);
+        $is_lunas = ($h['status'] === 'lunas' || $h['sisa_hutang'] <= 0);
+
+        $due_day = (int)($h['jatuh_tempo_hari'] ?? 0);
+        $tenor = (int)($h['tenor_bulan'] ?? 0);
+        $cicilan_bln = (float)($h['cicilan_per_bulan'] ?? 0);
+        if ($tenor > 0 && $cicilan_bln <= 0 && $h['total_hutang'] > 0) {
+            $cicilan_bln = round($h['total_hutang'] / $tenor, 2);
+        }
+
+        $today_day = (int)date('j');
+        $is_overdue = false;
+        $is_due_soon = false;
+        $days_left = 0;
+
+        if (!$is_lunas && !$has_paid_this_month) {
+            if ($due_day > 0) {
+                if ($today_day > $due_day) {
+                    $is_overdue = true;
+                } elseif (($due_day - $today_day) <= 3) {
+                    $is_due_soon = true;
+                    $days_left = $due_day - $today_day;
+                }
+            } elseif (!empty($h['tenggat_waktu'])) {
+                $today = date('Y-m-d');
+                if ($today > $h['tenggat_waktu']) {
+                    $is_overdue = true;
+                }
+            }
+        }
       ?>
         <div class="card-box" style="margin-bottom: 0; padding: 16px; position: relative;">
           
           <!-- Top Row Header Card -->
           <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
             <div>
-              <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+              <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px; flex-wrap: wrap;">
                 <span class="pill" style="padding: 2px 8px; font-size: 0.68rem; border: none; background: var(--blue-light); color: var(--blue-primary); font-weight: 700;">
                   <i class="bi <?= $kat_icon ?>"></i> <?= htmlspecialchars($kat_nama) ?>
                 </span>
-                <span class="pill" style="padding: 2px 8px; font-size: 0.68rem; border: none; background: <?= ($h['status'] === 'lunas') ? 'var(--green-soft)' : 'var(--red-soft)' ?>; color: <?= ($h['status'] === 'lunas') ? '#047857' : '#b91c1c' ?>;">
-                  <?= ($h['status'] === 'lunas') ? 'LUNAS' : 'Belum Lunas' ?>
-                </span>
+                
+                <!-- Smart Billing Status Badge -->
+                <?php if ($is_lunas): ?>
+                  <span class="badge-status badge-status-lunas">
+                    <i class="bi bi-check-circle-fill"></i> Lunas
+                  </span>
+                <?php elseif ($has_paid_this_month): ?>
+                  <span class="badge-status badge-status-aman">
+                    <i class="bi bi-patch-check-fill"></i> Bulan Ini Aman ✅
+                  </span>
+                <?php elseif ($is_overdue): ?>
+                  <span class="badge-status badge-status-overdue">
+                    <i class="bi bi-exclamation-triangle-fill"></i> Lewat Jatuh Tempo ⚠️
+                  </span>
+                <?php elseif ($is_due_soon): ?>
+                  <span class="badge-status badge-status-due-soon">
+                    <i class="bi bi-clock-history"></i> Jatuh Tempo <?= ($days_left == 0) ? 'Hari Ini!' : 'H-' . $days_left ?> ⏳
+                  </span>
+                <?php else: ?>
+                  <span class="badge-status badge-status-unpaid">
+                    <i class="bi bi-calendar3"></i> Belum Lunas
+                  </span>
+                <?php endif; ?>
               </div>
-              <h4 style="font-size: 0.95rem; font-weight: 800; color: var(--text-dark); margin-bottom: 2px;">
+
+              <h4 style="font-size: 0.98rem; font-weight: 800; color: var(--text-dark); margin-bottom: 2px;">
                 <?= htmlspecialchars($h['nama_penghutang']) ?>
               </h4>
+
               <div style="font-size: 0.72rem; color: var(--text-muted); font-weight: 500;">
                 Tgl Pinjam: <?= formatTanggal($h['tanggal_pinjam']) ?>
-                <?= $h['tenggat_waktu'] ? ' &bull; Jatuh Tempo: ' . formatTanggal($h['tenggat_waktu']) : '' ?>
+                <?php if ($due_day > 0): ?>
+                  &bull; <strong>Jatuh Tempo: Tiap tgl <?= $due_day ?></strong>
+                <?php elseif (!empty($h['tenggat_waktu'])): ?>
+                  &bull; Jatuh Tempo: <?= formatTanggal($h['tenggat_waktu']) ?>
+                <?php endif; ?>
               </div>
             </div>
           </div>
@@ -166,18 +234,43 @@ function getIkonKategoriHutang($kategori) {
             <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">
               Total: <?= formatRupiah($h['total_hutang']) ?>
             </div>
-            <div style="font-size: 1rem; font-weight: 800; color: <?= ($h['tipe'] === 'hutang') ? 'var(--red-main)' : 'var(--green-main)' ?>;">
+            <div style="font-size: 1.05rem; font-weight: 800; color: <?= ($h['tipe'] === 'hutang') ? 'var(--red-main)' : 'var(--green-main)' ?>;">
               Sisa: <?= formatRupiah($h['sisa_hutang']) ?>
             </div>
           </div>
 
           <!-- Progress Bar Pelunasan -->
           <div class="progress-bar-bg">
-            <div class="progress-bar-fill" style="width: <?= $progress ?>%; background-color: <?= ($h['status'] === 'lunas') ? 'var(--green-main)' : 'var(--blue-primary)' ?>;"></div>
+            <div class="progress-bar-fill" style="width: <?= $progress ?>%; background-color: <?= ($is_lunas) ? 'var(--green-main)' : 'var(--blue-primary)' ?>;"></div>
           </div>
           <div style="font-size: 0.7rem; color: var(--text-muted); font-weight: 600; text-align: right; margin-top: 4px;">
             Terbayar <?= formatRupiah($terbayar) ?> (<?= $progress ?>%)
           </div>
+
+          <!-- Installment & Due Date Banner -->
+          <?php if ($tenor > 0 || $cicilan_bln > 0): ?>
+            <div class="installment-banner">
+              <i class="bi bi-calculator-fill" style="color: var(--blue-primary);"></i>
+              <div>
+                <strong>Cicilan: <?= formatRupiah($cicilan_bln) ?> / bln</strong>
+                <?php if ($tenor > 0): ?> &bull; Tenor <?= $tenor ?> bln <?php endif; ?>
+                <?php if (!empty($h['tenggat_waktu'])): ?> (Lunas: <?= date('M Y', strtotime($h['tenggat_waktu'])) ?>) <?php endif; ?>
+              </div>
+            </div>
+          <?php endif; ?>
+
+          <!-- Reactive Alerts -->
+          <?php if (!$is_lunas && $has_paid_this_month): ?>
+            <div class="alert-banner-safe">
+              <i class="bi bi-shield-check"></i>
+              <div>Tagihan bulan ini sudah dibayar (<?= formatRupiah($paid_this_month) ?>). Tagihan berikutnya tgl <?= $due_day ?: 15 ?> bulan depan.</div>
+            </div>
+          <?php elseif (!$is_lunas && $is_overdue): ?>
+            <div class="alert-banner-overdue">
+              <i class="bi bi-exclamation-octagon-fill"></i>
+              <div>Perhatian! Sudah lewat tanggal jatuh tempo (tgl <?= $due_day ?: 'akhir' ?>) dan belum ada pembayaran bulan ini.</div>
+            </div>
+          <?php endif; ?>
 
           <?php if (!empty($h['keterangan'])): ?>
             <div style="font-size: 0.75rem; color: var(--text-body); background: #f8fafc; padding: 8px; border-radius: 8px; margin-top: 8px;">
@@ -187,11 +280,12 @@ function getIkonKategoriHutang($kategori) {
 
           <!-- Action Buttons -->
           <div style="display: flex; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-light);">
-            <?php if ($h['status'] !== 'lunas'): ?>
+            <?php if (!$is_lunas): ?>
               <button class="btn btn-primary js-bayar-modal" 
                 data-id="<?= $h['id'] ?>"
                 data-nama="<?= htmlspecialchars($h['nama_penghutang']) ?>"
                 data-sisa="<?= (int)$h['sisa_hutang'] ?>"
+                data-cicilan="<?= (int)$cicilan_bln ?>"
                 data-tipe="<?= $h['tipe'] ?>"
                 style="padding: 8px 14px; font-size: 0.78rem;">
                 <i class="bi bi-cash-stack"></i> Bayar Cicilan
@@ -199,7 +293,7 @@ function getIkonKategoriHutang($kategori) {
             <?php endif; ?>
 
             <a href="riwayat_hutang.php?id=<?= $h['id'] ?>" class="btn btn-outline" style="padding: 8px 12px; font-size: 0.78rem; width: auto; text-decoration: none;">
-              <i class="bi bi-clock-history"></i> Log Cicilan (<?= $h['total_cicilan'] ?>)
+              <i class="bi bi-clock-history"></i> Log (<?= $h['total_cicilan'] ?>)
             </a>
 
             <button class="btn-sm-action del" onclick="confirmDelete('proses_hutang.php?aksi=hapus&id=<?= $h['id'] ?>', 'Catatan <?= htmlspecialchars($h['nama_penghutang']) ?>')" style="padding: 8px 10px;">
@@ -214,6 +308,14 @@ function getIkonKategoriHutang($kategori) {
 
 </div>
 
+<!-- Floating Action Button (+ Catat Hutang / Piutang) Identik APK -->
+<div style="position: fixed; bottom: 76px; right: 20px; z-index: 999;">
+  <button type="button" class="js-open-add-hutang" style="background: <?= ($tipe === 'hutang') ? 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)' : 'linear-gradient(135deg, #059669 0%, #047857 100%)' ?>; color: #ffffff; border: none; border-radius: 9999px; padding: 12px 20px; display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 0.85rem; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); cursor: pointer;">
+    <i class="bi bi-plus-lg" style="font-size: 1.1rem; font-weight: 900;"></i>
+    <span>Catat <?= ($tipe === 'hutang') ? 'Hutang' : 'Piutang' ?></span>
+  </button>
+</div>
+
 <!-- Modal Tambah Hutang Bottom Sheet -->
 <div class="modal-overlay" id="addHutangModal">
   <div class="modal-sheet">
@@ -223,7 +325,7 @@ function getIkonKategoriHutang($kategori) {
       <button class="modal-close js-close-add-hutang">&times;</button>
     </div>
     
-    <form action="proses_hutang.php?aksi=tambah" method="POST">
+    <form action="proses_hutang.php?aksi=tambah" method="POST" id="formAddHutang">
       <div class="form-group">
         <label class="form-label">Tipe Catatan</label>
         <select name="tipe" class="form-select" required>
@@ -237,36 +339,82 @@ function getIkonKategoriHutang($kategori) {
         <select name="kategori_hutang" class="form-select" required>
           <option value="Kartu Kredit">💳 Kartu Kredit (BCA, Mandiri, BRI, dll)</option>
           <option value="Pinjaman Bank">🏦 Pinjaman Bank (KPR, KTA, Kur, dll)</option>
-          <option value="Perorangan / Teman">👤 Perorangan / Teman / Keluarga</option>
           <option value="Leasing / Kendaraan">🛵 Leasing / Kendaraan (Motor / Mobil)</option>
           <option value="Pinjaman Online">📱 Pinjaman Online (Pinjol / Paylater)</option>
+          <option value="Perorangan / Teman">👤 Perorangan / Teman / Keluarga</option>
           <option value="Lainnya">📦 Lain-lain</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label class="form-label">Nama Kartu Kredit / Bank / Orang</label>
-        <input type="text" name="nama_penghutang" class="form-control" placeholder="Contoh: Kartu Kredit BCA Visa, Mandiri KPR, Budi" required>
+        <label class="form-label">Nama Kreditur / Debitur / Bank</label>
+        <input type="text" name="nama_penghutang" class="form-control" placeholder="Contoh: Cicilan Motor Vario, Bank Mandiri, Budi" required>
       </div>
 
       <div class="form-group">
-        <label class="form-label">Total Pinjaman / Tagihan (Rp)</label>
-        <input type="text" name="total_hutang" class="form-control js-currency" placeholder="0" required style="font-size: 1.15rem; font-weight: 800;">
+        <label class="form-label">Total Pinjaman / Pokok Hutang (Rp)</label>
+        <input type="text" name="total_hutang" id="add_total_hutang" class="form-control js-currency" placeholder="0" required style="font-size: 1.15rem; font-weight: 800;">
+      </div>
+
+      <!-- Mode Cicilan & Tenor Toggle -->
+      <div style="background: #f8fafc; border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 14px;">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; color: var(--text-dark);">
+          <input type="checkbox" id="toggleInstallmentMode" checked style="width: 18px; height: 18px; accent-color: var(--blue-primary);">
+          Aktifkan Mode Cicilan & Tenor Otomatis
+        </label>
+
+        <div id="installmentInputsSection" style="margin-top: 12px;">
+          <div class="form-group" style="margin-bottom: 6px;">
+            <label class="form-label" style="font-size: 0.75rem;">Tenor Pinjaman (Jumlah Bulan)</label>
+            <input type="number" name="tenor_bulan" id="add_tenor_bulan" class="form-control" placeholder="Contoh: 33" min="1" max="360" value="12">
+          </div>
+
+          <!-- Quick Chips Tenor -->
+          <div class="tenor-chips-grid">
+            <span class="tenor-chip" data-tenor="6">6 Bln</span>
+            <span class="tenor-chip" data-tenor="12">12 Bln</span>
+            <span class="tenor-chip" data-tenor="24">24 Bln</span>
+            <span class="tenor-chip" data-tenor="33">33 Bln</span>
+            <span class="tenor-chip" data-tenor="36">36 Bln</span>
+            <span class="tenor-chip" data-tenor="48">48 Bln</span>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 6px;">
+            <label class="form-label" style="font-size: 0.75rem;">Tanggal Jatuh Tempo Tagihan (Tiap Tanggal 1 - 31)</label>
+            <input type="number" name="jatuh_tempo_hari" id="add_due_day" class="form-control" placeholder="Contoh: 15" min="1" max="31" value="15">
+          </div>
+
+          <!-- Live Glassmorphic Simulation Box -->
+          <div class="installment-simulation-box" id="simulationBox">
+            <div style="font-size: 0.72rem; color: var(--blue-primary); font-weight: 800; text-transform: uppercase;">
+              <i class="bi bi-calculator-fill"></i> Hasil Kalkulasi Cicilan
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px;">
+              <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Cicilan Per Bulan:</div>
+              <div style="font-size: 1.05rem; font-weight: 800; color: var(--blue-primary);" id="simCicilanDisplay">Rp 0 / bln</div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px;">
+              <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Estimasi Lunas:</div>
+              <div style="font-size: 0.85rem; font-weight: 700; color: var(--green-main);" id="simLunasDisplay">-</div>
+            </div>
+            <input type="hidden" name="cicilan_per_bulan" id="add_cicilan_per_bulan" value="0">
+          </div>
+        </div>
       </div>
 
       <div class="form-group">
-        <label class="form-label">Tanggal Pinjam / Tagihan</label>
-        <input type="date" name="tanggal_pinjam" class="form-control" value="<?= date('Y-m-d') ?>" required>
+        <label class="form-label">Tanggal Pinjam / Akad</label>
+        <input type="date" name="tanggal_pinjam" id="add_tanggal_pinjam" class="form-control" value="<?= date('Y-m-d') ?>" required>
       </div>
 
       <div class="form-group">
-        <label class="form-label">Jatuh Tempo (Opsional)</label>
-        <input type="date" name="tenggat_waktu" class="form-control">
+        <label class="form-label">Tenggat Akhir Pelunasan (Opsional)</label>
+        <input type="date" name="tenggat_waktu" id="add_tenggat_waktu" class="form-control">
       </div>
 
       <div class="form-group">
         <label class="form-label">Keterangan / Catatan Tambahan</label>
-        <input type="text" name="keterangan" class="form-control" placeholder="Contoh: Limit tagihan bulan ini, pinjaman usaha">
+        <input type="text" name="keterangan" class="form-control" placeholder="Contoh: Cicilan motor Vario 160cc">
       </div>
 
       <div style="display: flex; gap: 10px; margin-top: 20px;">
@@ -297,6 +445,11 @@ function getIkonKategoriHutang($kategori) {
       <div class="form-group">
         <label class="form-label">Jumlah Pembayaran (Rp)</label>
         <input type="text" name="jumlah_bayar" id="bayar_jumlah_input" class="form-control js-currency" placeholder="0" required style="font-size: 1.2rem; font-weight: 800;">
+        <div id="quickPayBox" style="margin-top: 6px; display: none;">
+          <button type="button" id="btnPay1xInstallment" class="btn btn-outline" style="padding: 4px 10px; font-size: 0.74rem; width: auto;">
+            ⚡ Bayar 1x Cicilan (<span id="quickInstallmentText">Rp 0</span>)
+          </button>
+        </div>
       </div>
 
       <div class="form-group">
@@ -306,7 +459,7 @@ function getIkonKategoriHutang($kategori) {
 
       <div class="form-group">
         <label class="form-label">Catatan Pembayaran</label>
-        <input type="text" name="keterangan" class="form-control" placeholder="Contoh: Bayar tagihan dari gaji bulanan">
+        <input type="text" name="keterangan" class="form-control" placeholder="Contoh: Bayar cicilan via transfer">
       </div>
 
       <div style="margin-bottom: 16px;">
@@ -333,18 +486,99 @@ document.addEventListener('DOMContentLoaded', () => {
   openAddBtns.forEach(b => b.addEventListener('click', (e) => {
     e.preventDefault();
     addModal.classList.add('active');
+    updateSimulation();
   }));
   closeAddBtns.forEach(b => b.addEventListener('click', () => addModal.classList.remove('active')));
 
+  const toggleInstallment = document.getElementById('toggleInstallmentMode');
+  const installmentSection = document.getElementById('installmentInputsSection');
+  const totalHutangInput = document.getElementById('add_total_hutang');
+  const tenorInput = document.getElementById('add_tenor_bulan');
+  const dueDayInput = document.getElementById('add_due_day');
+  const tglPinjamInput = document.getElementById('add_tanggal_pinjam');
+  const tenggatInput = document.getElementById('add_tenggat_waktu');
+  const simCicilan = document.getElementById('simCicilanDisplay');
+  const simLunas = document.getElementById('simLunasDisplay');
+  const cicilanHidden = document.getElementById('add_cicilan_per_bulan');
+
+  function updateSimulation() {
+    if (!toggleInstallment.checked) {
+      installmentSection.style.display = 'none';
+      return;
+    }
+    installmentSection.style.display = 'block';
+
+    const rawTotal = totalHutangInput.value.replace(/\D/g, '');
+    const total = parseFloat(rawTotal) || 0;
+    const tenor = parseInt(tenorInput.value, 10) || 0;
+    const startDate = new Date(tglPinjamInput.value || Date.now());
+
+    if (total > 0 && tenor > 0) {
+      const perBln = Math.round(total / tenor);
+      simCicilan.innerText = 'Rp ' + perBln.toLocaleString('id-ID') + ' / bln';
+      cicilanHidden.value = perBln;
+
+      const endDate = new Date(startDate);
+      endDate.setMonth(endDate.getMonth() + tenor);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      simLunas.innerText = months[endDate.getMonth()] + ' ' + endDate.getFullYear();
+
+      // Auto update tenggat waktu jika kosong
+      const yyyy = endDate.getFullYear();
+      const mm = String(endDate.getMonth() + 1).padStart(2, '0');
+      const dd = String(Math.min(endDate.getDate(), parseInt(dueDayInput.value, 10) || 15)).padStart(2, '0');
+      tenggatInput.value = `${yyyy}-${mm}-${dd}`;
+    } else {
+      simCicilan.innerText = 'Rp 0 / bln';
+      simLunas.innerText = '-';
+      cicilanHidden.value = '0';
+    }
+  }
+
+  if (toggleInstallment) {
+    toggleInstallment.addEventListener('change', updateSimulation);
+  }
+  if (totalHutangInput) totalHutangInput.addEventListener('input', updateSimulation);
+  if (tenorInput) tenorInput.addEventListener('input', updateSimulation);
+  if (dueDayInput) dueDayInput.addEventListener('input', updateSimulation);
+  if (tglPinjamInput) tglPinjamInput.addEventListener('change', updateSimulation);
+
+  // Quick Chips Tenor
+  document.querySelectorAll('.tenor-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.tenor-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      tenorInput.value = chip.dataset.tenor;
+      updateSimulation();
+    });
+  });
+
+  // Modal Bayar
   const bayarModal = document.getElementById('bayarModal');
   const openBayarBtns = document.querySelectorAll('.js-bayar-modal');
   const closeBayarBtns = document.querySelectorAll('.js-close-bayar');
+  const quickPayBox = document.getElementById('quickPayBox');
+  const btnPay1x = document.getElementById('btnPay1xInstallment');
+  const quickInstallmentText = document.getElementById('quickInstallmentText');
 
   openBayarBtns.forEach(b => b.addEventListener('click', () => {
     document.getElementById('bayar_id_hutang').value = b.dataset.id;
     document.getElementById('bayar_nama_display').innerText = (b.dataset.tipe === 'hutang' ? 'Hutang Ke: ' : 'Piutang Dari: ') + b.dataset.nama;
     document.getElementById('bayar_sisa_display').innerText = 'Sisa: Rp ' + parseInt(b.dataset.sisa).toLocaleString('id-ID');
-    document.getElementById('bayar_jumlah_input').value = parseInt(b.dataset.sisa).toLocaleString('id-ID');
+    
+    const cicilan = parseInt(b.dataset.cicilan, 10) || 0;
+    if (cicilan > 0 && cicilan < parseInt(b.dataset.sisa, 10)) {
+      quickPayBox.style.display = 'block';
+      quickInstallmentText.innerText = 'Rp ' + cicilan.toLocaleString('id-ID');
+      btnPay1x.onclick = () => {
+        document.getElementById('bayar_jumlah_input').value = cicilan.toLocaleString('id-ID');
+      };
+      document.getElementById('bayar_jumlah_input').value = cicilan.toLocaleString('id-ID');
+    } else {
+      quickPayBox.style.display = 'none';
+      document.getElementById('bayar_jumlah_input').value = parseInt(b.dataset.sisa).toLocaleString('id-ID');
+    }
+
     bayarModal.classList.add('active');
   }));
 

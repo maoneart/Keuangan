@@ -9,7 +9,7 @@ $stmt_cat->execute([$navbar_user_id]);
 $all_categories = $stmt_cat->fetchAll();
 ?>
 
-<!-- Floating Dock Navigation Bar (4 Utama: Beranda, Transaksi, Laporan, Kategori) -->
+<!-- Bottom Navigation Bar (5 Utama: Beranda, Transaksi, Chat AI, Laporan, Pengaturan) -->
 <nav class="dock-nav">
   <a href="index.php" class="dock-item <?= ($current_page == 'index.php') ? 'active' : '' ?>">
     <i class="bi bi-house-door<?= ($current_page == 'index.php') ? '-fill' : '' ?>"></i>
@@ -17,18 +17,23 @@ $all_categories = $stmt_cat->fetchAll();
   </a>
 
   <a href="transaksi.php" class="dock-item <?= ($current_page == 'transaksi.php') ? 'active' : '' ?>">
-    <i class="bi bi-arrow-left-right"></i>
+    <i class="bi bi-receipt<?= ($current_page == 'transaksi.php') ? '-cutoff' : '' ?>"></i>
     <span>Transaksi</span>
   </a>
 
+  <a href="ai_chat.php" class="dock-item ai-item <?= ($current_page == 'ai_chat.php') ? 'active' : '' ?>">
+    <i class="bi bi-stars"></i>
+    <span>Chat AI</span>
+  </a>
+
   <a href="laporan.php" class="dock-item <?= ($current_page == 'laporan.php') ? 'active' : '' ?>">
-    <i class="bi bi-pie-chart<?= ($current_page == 'laporan.php') ? '-fill' : '' ?>"></i>
+    <i class="bi bi-bar-chart<?= ($current_page == 'laporan.php') ? '-fill' : '' ?>"></i>
     <span>Laporan</span>
   </a>
 
-  <a href="kategori.php" class="dock-item <?= ($current_page == 'kategori.php') ? 'active' : '' ?>">
-    <i class="bi bi-tags<?= ($current_page == 'kategori.php') ? '-fill' : '' ?>"></i>
-    <span>Kategori</span>
+  <a href="profile.php" class="dock-item <?= ($current_page == 'profile.php' || $current_page == 'about.php') ? 'active' : '' ?>">
+    <i class="bi bi-gear<?= ($current_page == 'profile.php' || $current_page == 'about.php') ? '-fill' : '' ?>"></i>
+    <span>Pengaturan</span>
   </a>
 </nav>
 

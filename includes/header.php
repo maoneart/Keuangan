@@ -7,7 +7,7 @@ require_once __DIR__ . '/../config/database.php';
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title><?= isset($pageTitle) ? $pageTitle . ' - PayWallet Keuangan' : 'PayWallet - Pencatatan Keuangan Mobile' ?></title>
+  <title><?= isset($pageTitle) ? $pageTitle . ' - MaoneArt Keuangan' : 'MaoneArt Keuangan - Pencatatan Keuangan & Arus Kas Cerdas' ?></title>
 
   <!-- Google Fonts & Bootstrap Icons CDN -->
   <link rel="preconnect" href="https://fonts.googleapis.com">

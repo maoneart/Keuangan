@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Sign Up - PayWallet Keuangan</title>
+  <title>Daftar Akun - MaoneArt Keuangan</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -68,8 +68,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div style="padding: 30px 24px;">
       <!-- Logo Header -->
       <div style="text-align: center; margin-bottom: 28px;">
-        <h2 style="font-size: 1.6rem; font-weight: 800; color: var(--text-dark); margin-bottom: 4px;">New Account</h2>
-        <p style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">Create your Account to continue</p>
+        <div style="width: 56px; height: 56px; border-radius: 18px; background: linear-gradient(145deg, #002680 0%, #0047cc 60%, #0056fb 100%); display: inline-flex; align-items: center; justify-content: center; color: #ffffff; font-size: 1.6rem; box-shadow: 0 10px 24px rgba(0, 71, 204, 0.3); margin-bottom: 10px;">
+          <i class="bi bi-wallet2"></i>
+        </div>
+        <h2 style="font-size: 1.5rem; font-weight: 800; color: var(--text-dark); margin-bottom: 4px;">Daftar Akun Baru</h2>
+        <p style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">Mulai kelola keuangan Anda bersama MaoneArt</p>
       </div>
 
       <?php if (!empty($error)): ?>
