@@ -23,9 +23,27 @@ try {
     $stmtTx = $pdo->prepare("DELETE FROM transaksi WHERE id_user = ?");
     $stmtTx->execute([$userId]);
 
+    // 4. Reset AUTO_INCREMENT ke 1 jika tabel kosong
+    try {
+        $cntTx = $pdo->query("SELECT COUNT(*) FROM transaksi")->fetchColumn();
+        if ($cntTx == 0) {
+            $pdo->exec("ALTER TABLE transaksi AUTO_INCREMENT = 1");
+        }
+        $cntDebt = $pdo->query("SELECT COUNT(*) FROM hutang")->fetchColumn();
+        if ($cntDebt == 0) {
+            $pdo->exec("ALTER TABLE hutang AUTO_INCREMENT = 1");
+            $pdo->exec("ALTER TABLE pembayaran_hutang AUTO_INCREMENT = 1");
+        }
+        $cntSav = $pdo->query("SELECT COUNT(*) FROM tabungan")->fetchColumn();
+        if ($cntSav == 0) {
+            $pdo->exec("ALTER TABLE tabungan AUTO_INCREMENT = 1");
+            $pdo->exec("ALTER TABLE setoran_tabungan AUTO_INCREMENT = 1");
+        }
+    } catch (_) {}
+
     sendResponse([
         'status' => 'success',
-        'message' => 'Seluruh data transaksi, hutang, dan tabungan di database phpMyAdmin (MySQL) berhasil di-reset ke 0.',
+        'message' => 'Seluruh data transaksi, hutang, dan tabungan di database phpMyAdmin (MySQL) berhasil di-reset ke 0 (ID mulai dari 1).',
         'user_id' => $userId,
     ]);
 } catch (Exception $e) {

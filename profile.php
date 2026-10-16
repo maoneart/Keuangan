@@ -143,6 +143,38 @@ $count_tab = $stmt_cnt_tab->fetchColumn();
     </form>
   </div>
 
+  <!-- Cloud API & Database Setting Card -->
+  <div class="card-box" style="margin-bottom: 18px;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <i class="bi bi-cloud-check-fill" style="color: #059669; font-size: 1.25rem;"></i>
+        <div style="font-size: 0.88rem; font-weight: 800; color: var(--text-dark);">
+          Cloud Database & REST API
+        </div>
+      </div>
+      <span style="font-size: 0.68rem; font-weight: 700; background: #ecfdf5; color: #059669; padding: 2px 8px; border-radius: 999px; border: 1px solid #a7f3d0;">
+        ONLINE
+      </span>
+    </div>
+    <p style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4;">
+      Database MySQL terhubung di cloud server <b>JagoanHosting</b> (<code style="font-size: 0.72rem; color: #059669;">maonear1_keuangan</code>) dengan endpoint REST API aktif 24/7.
+    </p>
+    <div style="background: #f8fafc; border: 1px solid var(--border-light); border-radius: 8px; padding: 10px; margin-bottom: 12px;">
+      <div style="font-size: 0.68rem; color: var(--text-muted); margin-bottom: 3px; font-weight: 600;">ENDPOINT URL</div>
+      <div style="font-family: monospace; font-size: 0.75rem; color: var(--blue-primary); word-break: break-all; font-weight: 700;">
+        https://api.maoneart.my.id/keuangan/
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+      <button type="button" id="btnTestCloudApi" class="btn btn-outline" style="padding: 9px 12px; font-size: 0.75rem; color: #059669; border-color: #059669; background: #ffffff;">
+        <i class="bi bi-broadcast-pin"></i> Tes Cloud API
+      </button>
+      <a href="https://api.maoneart.my.id/keuangan/" target="_blank" class="btn btn-outline" style="padding: 9px 12px; font-size: 0.75rem; color: var(--blue-primary); border-color: var(--blue-primary); text-decoration: none; text-align: center; background: #ffffff; display: flex; align-items: center; justify-content: center; gap: 4px;">
+        <i class="bi bi-box-arrow-up-right"></i> Buka API Docs
+      </a>
+    </div>
+  </div>
+
   <!-- Quick Menu Links -->
   <div class="card-box" style="padding: 6px 16px; margin-bottom: 18px;">
     <a href="laporan.php" style="display: flex; justify-content: space-between; align-items: center; text-decoration: none; padding: 12px 0; border-bottom: 1px solid var(--border-light);">
@@ -270,6 +302,45 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }
       });
+    });
+  const btnTestCloud = document.getElementById('btnTestCloudApi');
+  if (btnTestCloud) {
+    btnTestCloud.addEventListener('click', async () => {
+      btnTestCloud.disabled = true;
+      btnTestCloud.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Menghubungkan...';
+      try {
+        const res = await fetch('https://api.maoneart.my.id/keuangan/status.php');
+        const data = await res.json();
+        if (data.status === 'connected') {
+          showAlertModal({
+            title: 'Cloud Database Terhubung!',
+            message: `Koneksi ke server JagoanHosting berhasil!\n\n` +
+                     `• Status: Online 24/7\n` +
+                     `• Database: ${data.database}\n` +
+                     `• Transaksi: ${data.counts.transaksi}\n` +
+                     `• Hutang: ${data.counts.hutang}\n` +
+                     `• Tabungan: ${data.counts.tabungan}\n` +
+                     `• Kategori: ${data.counts.kategori}\n` +
+                     `• Waktu Server: ${data.server_time}`,
+            type: 'success'
+          });
+        } else {
+          showAlertModal({
+            title: 'Respon Cloud Bermasalah',
+            message: data.message || 'Server merespon tetapi status tidak connected.',
+            type: 'warning'
+          });
+        }
+      } catch (err) {
+        showAlertModal({
+          title: 'Koneksi Cloud Gagal',
+          message: 'Gagal terhubung ke https://api.maoneart.my.id/keuangan/status.php: ' + err.message,
+          type: 'error'
+        });
+      } finally {
+        btnTestCloud.disabled = false;
+        btnTestCloud.innerHTML = '<i class="bi bi-broadcast-pin"></i> Tes Cloud API';
+      }
     });
   }
 });

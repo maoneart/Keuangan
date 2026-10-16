@@ -23,3 +23,17 @@ Aplikasi Web Manajemen Keuangan Pribadi/Usaha berbasis PHP Native & MySQL dengan
 1. **Validasi Data Strict**: Setiap perubahan saldo/transaksi harus memverifikasi input angka, ID pengguna, dan sanitasi query SQL.
 2. **Auto Check Syntax**: Setiap modifikasi file PHP harus diuji dengan `check_code_syntax` untuk memastikan 0 syntax error.
 3. **Catat Perubahan**: Setiap penambahan/modifikasi fitur wajib dicatat di `CHANGELOG.md`.
+
+## ☁️ Cloud Architecture & REST API (JagoanHosting)
+- **Cloud Database**: `maonear1_keuangan` di JagoanHosting MariaDB (User: `maonear1_admin`).
+- **Production API Base URL**: `https://api.maoneart.my.id/keuangan/`
+- **Tersedia Endpoints**:
+  - `status.php` : Healthcheck koneksi DB & hitung data real-time
+  - `transaksi.php` : GET list, POST create, DELETE transaksi
+  - `hutang.php` : GET list, POST create/pay cicilan
+  - `tabungan.php` : GET list, POST target & setoran tabungan
+  - `kategori.php` : Master kategori
+  - `sync.php` : Batch offline-first sync
+  - `settings.php` : Penyimpanan setting & Gemini API key
+- **CORS**: Enabled `*` untuk integrasi client mobile / local web app.
+

@@ -11,7 +11,7 @@ try {
     sendResponse([
         'status' => 'connected',
         'message' => 'Server & Database phpMyAdmin Aktif Terhubung',
-        'database' => 'db_keuangan',
+        'database' => $dbname,
         'counts' => [
             'transaksi' => (int)$txCount,
             'kategori' => (int)$catCount,
